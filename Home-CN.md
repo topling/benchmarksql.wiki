@@ -119,7 +119,9 @@ bmsql_order_line 的 `key_len` 正是我们想要的 12，不过这里预估的 
 ### 1. CROSS JOIN
 CROSS JOIN 即笛卡尔积，学过数据库理论的都知道这个概念，也非常适合用作一个不错的面试题：代码实现任意个 `vector<int>` 的笛卡尔积。
 
-在工程中我们最常用的是 INNER JOIN，其它类型的 JOIN 一般很少使用，LEFT/RIGHT/FULL (OUTER) JOIN 还会偶尔使用，CROSS JOIN 更多的是体现它的理论价值。然而在这里，CROSS JOIN 是必须的，用来把那个从 bmsql_district 中搜到的唯一的一条数据，复制 20 份，然后依次给每个副本后面添加 `d_next_o_id - 1`, `d_next_o_id - 2` ...
+在实践中我们最常用的是 INNER JOIN，其它类型的 JOIN 一般很少使用，LEFT/RIGHT/FULL (OUTER) JOIN 还会偶尔使用，CROSS JOIN 在实践几乎从来不会用到，它的存在更多的是体现其理论价值。然而在这里，CROSS JOIN 是必须的，用来把那个从 bmsql_district 中搜到的唯一的一条数据，复制 20 份，然后依次给每个副本后面添加 `d_next_o_id - 1`, `d_next_o_id - 2` ...
+
+值得注意的是，在 INNER JOIN 中，如果连接键在被连接的多个表中有重复，在结果集中就体现为连接键相等的那些数据被笛卡尔积了！
 
 ### 2. IN 语句的元素为 tuple 多元组数据
 IN 语句的一般用法是 `WHERE xx IN (v1, v2, ...)`, 但其实这只是 IN 语句的特殊情形，其中的 xx 和 v1, v2 ... 均可以是 tuple 多元组数据，在本例中，是 `(ol_w_id, ol_d_id, ol_o_id)` 这个 tuple 三元组。
