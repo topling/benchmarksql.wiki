@@ -62,4 +62,54 @@ MySQL 的 Bug 就在这里，它的优化器选择了用 `(d_w_id, d_id)` 去 bm
 
 老版本的 MySQL 没有这个问题，阿里云的 PolarDB 也没有这个问题，我一开始以为这是 MyRocks 引入的一个 Bug，还去提交了 [一个 issue](https://github.com/facebook/mysql-5.6/issues/1268)，最后证实在原版 MySQL 上(yum 安装的 mysql-8.0.30)也有这个问题。
 
-象这种隐藏得很深的问题，基本上只能等上游来修，我们只能想办法去规避它！
+象这种隐藏得很深的问题，基本上只能等上游来修，我们只能想办法去规避它，我们的方案简单直接：**强迫让 bmsql_order_line 使用 `(d_w_id, d_id, ol_o_id)` 去搜 bmsql_order_line**!
+
+所以，我们就需要先生成 `ol_o_id` 的那 20 个不同的值，要生成这 20 个不同的值，我就得先生成 1~20 这 20 个数字，最简单的方案是直接枚举，但我们还是要更通用一点，所以使用这个语句：
+```sql
+WITH RECURSIVE nums AS (SELECT 1 AS value UNION ALL
+                        SELECT value + 1 AS value
+                        FROM nums WHERE nums.value < 20)
+ SELECT * from nums;
+```
+接下来，就是生成 `(d_w_id, d_id, ol_o_id)` 列表，只需要替换一下前面的 SELECT：
+```sql
+WITH RECURSIVE nums AS (SELECT 1 AS value UNION ALL
+                        SELECT value + 1 AS value
+                        FROM nums WHERE nums.value < 20)
+SELECT d_w_id, d_id, d_next_o_id - value
+  FROM nums CROSS JOIN bmsql_district
+ WHERE d_w_id = 1 AND d_id = 5;
++--------+------+------------------------+
+| d_w_id | d_id | d_next_o_id - value    |
++--------+------+------------------------+
+|      1 |    5 |               11579    |
+|      1 |    5 |               11578    |
+|      1 |    5 | more... total 20 lines |
++--------+------+------------------------+
+```
+最终，整个 subquery 就是：
+```sql
+SELECT  ol_i_id FROM bmsql_order_line
+ WHERE (ol_w_id, ol_d_id, ol_o_id) IN
+(
+  WITH RECURSIVE nums AS (SELECT 1 AS value UNION ALL
+                          SELECT value + 1 AS value
+                          FROM nums WHERE nums.value < 20)
+  SELECT d_w_id, d_id, d_next_o_id - value
+    FROM nums CROSS JOIN bmsql_district
+   WHERE d_w_id = 1 AND d_id = 5;
+)
+```
+我们用 explain 看一下：
+```
++----+-------------+------------------+------------+-------+---------------+---------+---------+------------------+------+----------+----------------------------+
+| id | select_type | table            | partitions | type  | possible_keys | key     | key_len | ref              | rows | filtered | Extra                      |
++----+-------------+------------------+------------+-------+---------------+---------+---------+------------------+------+----------+----------------------------+
+|  1 | PRIMARY     | bmsql_district   | p0         | const | PRIMARY       | PRIMARY | 8       | const,const      |    1 |   100.00 | NULL                       |
+|  1 | PRIMARY     | <derived3>       | NULL       | ALL   | NULL          | NULL    | NULL    | NULL             |    3 |   100.00 | Start temporary            |
+|  1 | PRIMARY     | bmsql_order_line | p0         | ref   | PRIMARY       | PRIMARY | 12      | const,const,func |   10 |   100.00 | Using where; End temporary |
+|  3 | DERIVED     | NULL             | NULL       | NULL  | NULL          | NULL    | NULL    | NULL             | NULL |     NULL | No tables used             |
+|  4 | UNION       | nums             | NULL       | ALL   | NULL          | NULL    | NULL    | NULL             |    2 |    50.00 | Recursive; Using where     |
++----+-------------+------------------+------------+-------+---------------+---------+---------+------------------+------+----------+----------------------------+
+```
+这里预估的 `rows` 严重偏低，但这没关系，我们是在人肉 Query Plan，我们知道自己在干什么！
