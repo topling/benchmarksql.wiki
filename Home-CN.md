@@ -32,12 +32,14 @@ SELECT count(*) AS low_stock FROM (
 |  1 | SIMPLE      | bmsql_order_line | p0         | ref   | PRIMARY       | PRIMARY | 8       | const,const | 120517 |    11.11 | Using where |
 +----+-------------+------------------+------------+-------+---------------+---------+---------+-------------+--------+----------+-------------+
 ```
-它生成的 Query Plan 有个问题：bmsql_order_line 的主键是四个字段的联合主键: `(ol_w_id, ol_d_id, ol_o_id, ol_number)`
+它生成的 Query Plan 有问题，我们来慢慢地详细展开：
+
+bmsql_order_line 的主键是四个字段的联合主键: `(ol_w_id, ol_d_id, ol_o_id, ol_number)`。
 
 这个 Query 中 JOIN 的另一个表是 bmsql_district, 其主键是两个字段的联合主键:  `(d_w_id, d_id)`, 从而我们知道最后的 `WHERE d_w_id = 1 AND d_id = 5` 只会返回一条结果，所以 JOIN 顺序中它是第一个。
 
 接下来用这两个字段与 bmsql_order_line 进行 JOIN, 但是匹配这两个字段的数据在 bmsql_order_line 中**非常多**，我们看看相应的 cardinality
-> 最快捷的方式 `show index from {table}`, 但这个命令输出的信息太多，我们只看感兴趣的，用下面这个命令
+> 最快捷的方式 `show index from {table}`, 但这个命令输出的信息太多，我们只看感兴趣的，用下面这个命令:
 ```sql
 select INDEX_NAME,SEQ_IN_INDEX,COLUMN_NAME,CARDINALITY 
   from information_schema.statistics where TABLE_NAME = 'bmsql_order_line';
