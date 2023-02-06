@@ -33,7 +33,7 @@ SELECT count(*) AS low_stock FROM (
 |  1 | SIMPLE      | bmsql_order_line | p0         | ref   | PRIMARY       | PRIMARY | 8       | const,const | 120517 |    11.11 | Using where |
 +----+-------------+------------------+------------+-------+---------------+---------+---------+-------------+--------+----------+-------------+
 ```
-它生成的 Query Plan 有问题，我们来慢慢地详细展开：
+它生成的 Query Plan 有问题，我们来逐步地详细展开：
 
 bmsql_order_line 的主键是四个字段的联合主键: `(ol_w_id, ol_d_id, ol_o_id, ol_number)`。
 
