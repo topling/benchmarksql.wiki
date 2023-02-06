@@ -15,8 +15,9 @@ SELECT count(*) AS low_stock FROM (
         )
     ) AS L
 ```
-其中最内层嵌套查询很考验 SQL 优化器，MySQL 8.0 某个版本引入了一个 Bug, 导致了错误的 Query Plan，我们将其中的 `?` 替换为一组实际的参数 `1` 和 `5` 然后 explain 一下
-：
+其中最内层嵌套查询很考验 SQL 优化器，MySQL 8.0 某个版本引入了一个 Bug, 导致了错误的 Query Plan, 这即是本文要阐明的东西。
+
+现在我们将其中的 `?` 替换为一组实际的参数 `1` 和 `5` 然后 explain 一下：
 ```sql
             EXPLAIN SELECT ol_i_id
                 FROM bmsql_district
