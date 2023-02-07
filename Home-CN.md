@@ -1,5 +1,5 @@
 ## MySQL Query Plan Bug
-在 StockLevel 查询中，BenchmarkSQL 的查询语句是：
+在 TPCC 的 StockLevel 查询中，BenchmarkSQL 的查询语句是：
 ```sql
 SELECT count(*) AS low_stock FROM (
     SELECT s_w_id, s_i_id, s_quantity
@@ -125,3 +125,46 @@ CROSS JOIN 即笛卡尔积，学过数据库理论的都知道这个概念，也
 
 ### 2. IN 语句的元素为 tuple 多元组数据
 IN 语句的一般用法是 `WHERE xx IN (v1, v2, ...)`, 但其实这只是 IN 语句的特殊情形，其中的 xx 和 v1, v2 ... 均可以是 tuple 多元组数据，在本例中，是 `(ol_w_id, ol_d_id, ol_o_id)` 这个 tuple 三元组。
+
+我们看看 Query Plan 的改进效果，先看原先的：
+![image](https://user-images.githubusercontent.com/1574991/217139933-9aa05294-ffca-40c0-8121-d21ab819bed4.png)
+其中灰色线条就是有问题的 StockLevel，现在看改进之后的：
+![image](https://user-images.githubusercontent.com/1574991/217139957-4c975542-ec26-48ac-ad48-c862eae8f226.png)
+
+## 绿色线条 ORDER_STATUS 问题
+
+在改进之前，也能看到绿色线条 ORDER_STATUS 一直在上涨，只是相比 STOCK_LEVEL，它只是个不起眼的小问题。当我们解决灰色的 STOCK_LEVEL 之后，原先只是有点小问题的它就变成了大问题。
+
+ORDER_STATUS 和 STOCK_LEVEL 查询在 tpcc 标准中都只各占 4%，我们把它改成 84%，其它查询相应改小，然后 `show full processlist` 抓到几个完整查询，explain 一下：
+```sql
+explain SELECT max(o_id) FROM bmsql_oorder
+         WHERE o_w_id = 201 AND o_d_id = 10 AND o_c_id = 118;
++----+-------------+--------------+------------+------+---------------------------+---------+---------+-------------+-------+----------+-------------+
+| id | select_type | table        | partitions | type | possible_keys             | key     | key_len | ref         | rows  | filtered | Extra       |
++----+-------------+--------------+------------+------+---------------------------+---------+---------+-------------+-------+----------+-------------+
+|  1 | SIMPLE      | bmsql_oorder | p0         | ref  | PRIMARY,bmsql_oorder_idx1 | PRIMARY | 8       | const,const | 13244 |    10.00 | Using where |
++----+-------------+--------------+------------+------+---------------------------+---------+---------+-------------+-------+----------+-------------+
+```
+再看看 `SHOW CREATE TABLE bmsql_oorder`:
+```sql
+CREATE TABLE bmsql_oorder (
+  o_w_id int NOT NULL,
+  o_d_id int NOT NULL,
+  o_id int NOT NULL,
+  o_c_id int DEFAULT NULL,
+  o_carrier_id int DEFAULT NULL,
+  o_ol_cnt int DEFAULT NULL,
+  o_all_local int DEFAULT NULL,
+  o_entry_d timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (o_w_id,o_d_id,o_id),
+  UNIQUE KEY bmsql_oorder_idx1 (o_w_id,o_d_id,o_carrier_id,o_id)
+)
+```
+几乎立刻就可以看到，这是**缺少索引**，加上即可：
+```sql
+create index bmsql_oorder_idx2 on bmsql_oorder(o_w_id, o_d_id, o_c_id);
+```
+
+总体而言，关键修改就两处，我们都放在 github 上了:
+1. [修改 StockLevel 查询](https://github.com/topling/benchmarksql/commit/373fcd07b08eca8a5bf0ccaaf12f8368a652c3f8)
+1. [为 bmsql_oorder 添加索引](https://github.com/topling/benchmarksql/commit/99826b1d09513b0e2bf13a8278f17748f2aa6f11)
