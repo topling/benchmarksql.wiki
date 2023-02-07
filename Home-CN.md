@@ -133,7 +133,7 @@ IN 语句的一般用法是 `WHERE xx IN (v1, v2, ...)`, 但其实这只是 IN �
 
 ## 绿色线条 ORDER_STATUS 问题
 
-在改进之前，也能看到绿色线条 ORDER_STATUS 一直在上涨，只是相比 STOCK_LEVEL，它只是个不起眼的小问题。当我们解决灰色的 STOCK_LEVEL 之后，原先只是有点小问题的它就变成了大问题。
+在改进之前，也能看到绿色线条 ORDER_STATUS 一直在上涨，只是相比 STOCK_LEVEL，它只是个不起眼的小问题。当我们解决灰色的 STOCK_LEVEL 之后，原先只是有点小问题的它就凸显成了大问题。
 
 ORDER_STATUS 和 STOCK_LEVEL 查询在 tpcc 标准中都只各占 4%，我们把它改成 84%，其它查询相应改小，然后 `show full processlist` 抓到几个完整查询，explain 一下：
 ```sql
