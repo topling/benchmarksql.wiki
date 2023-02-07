@@ -19,13 +19,13 @@ SELECT count(*) AS low_stock FROM (
 
 对这个最内层子查询，我们将其中的 `?` 替换为一组实际的参数 `1` 和 `5` 然后 explain 一下：
 ```sql
-            EXPLAIN SELECT ol_i_id
-                FROM bmsql_district
-                JOIN bmsql_order_line ON ol_w_id = d_w_id
-                 AND ol_d_id = d_id
-                 AND ol_o_id >= d_next_o_id - 20
-                 AND ol_o_id < d_next_o_id
-                WHERE d_w_id = 1 AND d_id = 5;
+EXPLAIN SELECT ol_i_id
+    FROM bmsql_district
+    JOIN bmsql_order_line ON ol_w_id = d_w_id
+     AND ol_d_id = d_id
+     AND ol_o_id >= d_next_o_id - 20
+     AND ol_o_id < d_next_o_id
+    WHERE d_w_id = 1 AND d_id = 5;
 +----+-------------+------------------+------------+-------+---------------+---------+---------+-------------+--------+----------+-------------+
 | id | select_type | table            | partitions | type  | possible_keys | key     | key_len | ref         | rows   | filtered | Extra       |
 +----+-------------+------------------+------------+-------+---------------+---------+---------+-------------+--------+----------+-------------+
