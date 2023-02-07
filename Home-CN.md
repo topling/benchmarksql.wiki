@@ -126,7 +126,7 @@ CROSS JOIN 即笛卡尔积，学过数据库理论的都知道这个概念，也
 ### 2. IN 语句的元素为 tuple 多元组数据
 IN 语句的一般用法是 `WHERE xx IN (v1, v2, ...)`, 但其实这只是 IN 语句的特殊情形，其中的 xx 和 v1, v2 ... 均可以是 tuple 多元组数据，在本例中，是 `(ol_w_id, ol_d_id, ol_o_id)` 这个 tuple 三元组。
 
-我们看看 Query Plan 的改进效果，先看原先的：
+我们看看 Query Plan 的改进效果，先看原先的（连续运行一个晚上）：
 ![image](https://user-images.githubusercontent.com/1574991/217139933-9aa05294-ffca-40c0-8121-d21ab819bed4.png)
 其中灰色线条就是有问题的 StockLevel，现在看改进之后的：
 ![image](https://user-images.githubusercontent.com/1574991/217139957-4c975542-ec26-48ac-ad48-c862eae8f226.png)
