@@ -57,7 +57,7 @@ select INDEX_NAME,SEQ_IN_INDEX,COLUMN_NAME,CARDINALITY
 ```sql
 ol_o_id >= d_next_o_id - 20 AND ol_o_id < d_next_o_id
 ```
-从这两个条件我们可以知道这个条件限定了 `ol_o_id` 的不同值只有 20 个，`(d_w_id, d_id)` 和 `ol_o_id` 都相同的数据在 bmsql_order_line 有 106780048 条，只比总数少 10倍，用这个 10 乘以前面的 `20`，大约只有 200 条数据，这相比 `210199` 差了 `1千倍`！所以优化器应该选择生成这个 20 个不同的值，然后再用 `(d_w_id, d_id, ol_o_id)` 作为 key 去搜 bmsql_order_line。
+这两个条件限定了 `ol_o_id` 的不同值只有 20 个，`(d_w_id, d_id)` 和 `ol_o_id` 都相同的数据在 bmsql_order_line 有 106780048 条，只比总数少 10倍，用这个 10 乘以前面的 `20`，大约只有 200 条数据，这相比 `210199` 差了 `1千倍`！所以优化器应该选择生成这个 20 个不同的值，然后再用 `(d_w_id, d_id, ol_o_id)` 作为 key 去搜 bmsql_order_line。
 
 MySQL 的 Bug 就在这里，它的优化器选择了用 `(d_w_id, d_id)` 去 bmsql_order_line 中确定起始位置，然后逐行扫描，看是否满足查询条件，前面的 explain 结果中bmsql_order_line 的 key_len 字段为 8（两个 int32）, 就说明了这一点，rows = `120517` 也说明了优化器**知道**大约要扫描这么多行。
 
